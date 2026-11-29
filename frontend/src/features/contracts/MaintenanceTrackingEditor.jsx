@@ -343,6 +343,15 @@ export default function MaintenanceTrackingEditor({
                         }
                       />
                     </label>
+                    {editor.kind === "periodi" && (
+                      <p className="muted">
+                        Za pripremu dokumenta možete uneti planirani datum
+                        potpisa u budućnosti i izabrati status „Priprema“ ili
+                        „Na potpisu“. Datum potpisa ne može biti pre kraja
+                        perioda. Nakon potpisivanja proverite stvarni datum i
+                        označite period kao završen.
+                      </p>
+                    )}
                     {editor.kind === "zahtevi" &&
                       editor.row.status === "ZAVRSEN" && (
                         <p>

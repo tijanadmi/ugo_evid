@@ -152,7 +152,10 @@ func (r *OracleStore) SaveTracking(ctx context.Context, id, org, user int, kind 
 		seen[p.ID] = true
 		if p.Signed != "" {
 			d, e := date(p.Signed)
-			if e != nil || d.After(time.Now().UTC().Truncate(24*time.Hour)) {
+			// An unfinished technical period may carry the planned signature date
+			// so its report can be prepared before it is actually signed.
+			allowPlannedSignature := kind == "periodi" && p.Status != "ZAVRSEN"
+			if e != nil || (!allowPlannedSignature && d.After(time.Now().UTC().Truncate(24*time.Hour))) {
 				return ErrTrackingInput
 			}
 		}

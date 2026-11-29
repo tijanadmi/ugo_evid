@@ -34,12 +34,32 @@ dozvoljavaju najviše jednog aktivnog SLM-a po ugovoru i sprečavaju duplu aktiv
 vezu istog lica i uloge. VERSION štiti od zastarelih izmena.
 ID_KORISNIKA je prazan samo za migrirane veze, jer stvarni autor stare veze nije poznat.
 
-Stare UGO_EVID kolone ID_UGO_DOB_LICA, IME, TELEFON, EMAIL još se ne brišu:
-zadržavaju stare podatke i kompatibilnost postojeće strukture/view-a. Nova
-registracija ih popunjava radi kompatibilnosti, ali aktuelni SLM, detalji, liste
-i Excel izvoz čitaju iz UGO_EVID_LICA. Promena angažovanja ne sinhronizuje stare
-kolone. Spoljni izveštaji koji direktno čitaju te kolone/view moraju se prilagoditi
-pre njihovog kasnijeg uklanjanja.
+SLM se evidentira isklju?ivo kroz UGO_EVID_LICA. Ime, telefon i email ?itaju se
+iz UGO_DOB_LICA preko aktivne SLM veze. Unos i izmena UGO_EVID vi?e ne upisuju
+kopije tih podataka. Promena SLM-a odmah se odra?ava u prikazu i Excel izvozu.
+
+## Uklanjanje starih SLM kolona
+
+Ako su contract_people.sql i contact_roles_on_contract_only.sql ve? primenjene,
+za ovu doradu pokrenuti samo **contract_slm_single_source.sql**, kao TED u SQL*Plus
+ili SQLcl. Pre toga napraviti rezervnu kopiju, zaustaviti backend i pregledati
+ostale zavisne view-ove, trigere i spoljne izve?taje.
+
+Skripta proverava prenete veze, menja UGO_EVID_PROSIRENI_V da ?ita kontakt preko
+UGO_EVID_LICA i proverava da je view validan. Zatim uklanja ID_UGO_DOB_LICA, IME,
+TELEFON i EMAIL iz UGO_EVID. Postoje?a istorijska veza je dovoljna za proveru:
+stari SLM ne?e zameniti novog. Ako postoje nepreneseni podaci, skripta staje pre
+brisanja kolona i potrebno je prvo razre?iti prijavljene veze.
+
+View zadr?ava postoje?e izlazne kolone, a dodaje ADRESA i GRAD dobavlja?a koje
+backend o?ekuje. Druge zavisne objekte treba zasebno prilagoditi; skripta ih
+prikazuje, ali ih ne menja automatski. Oracle DDL nije mogu?e poni?titi rollback-om.
+
+Tek nakon uspe?ne migracije pokrenuti novi backend. Stara IME kolona bila je
+NOT NULL, pa novi unos nije kompatibilan sa starom strukturom. Stari backend
+nije kompatibilan sa uklonjenim kolonama. Frontend za ovu doradu nema izmene.
+Ranije migracije ne pokretati ponovo nakon uklanjanja kolona.
+Skripta nije izvr?ena na Oracle bazi u ovom okru?enju.
 
 ## Rad u aplikaciji
 

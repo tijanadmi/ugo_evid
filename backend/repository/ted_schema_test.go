@@ -203,6 +203,8 @@ func TestTEDContactInsertWithoutOrganization(t *testing.T) {
 
 func TestTEDUpdateAcceptsNullCreationDate(t *testing.T) {
 	store := testSchemaStore(t, &schemaConn{exec: func(q string, args []driver.NamedValue) (driver.Result, error) {
+		forbidColumns(t, q, "id_ugo_dob_lica", "ime", "telefon", "email")
+		checkBinds(t, q, args)
 		for _, a := range args {
 			if out, ok := a.Value.(sql.Out); ok {
 				if date, ok := out.Dest.(*sql.NullTime); ok {

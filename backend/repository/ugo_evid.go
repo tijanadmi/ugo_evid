@@ -214,12 +214,8 @@ func (r *OracleStore) UpdateUgoEvid(ctx context.Context, e *models.UgoEvid) (*mo
         UPDATE TED.UGO_EVID
         SET
             id_ugo_org = :p2,
-            ime = :p3,
-            telefon = :p4,
-            email = :p5,
             status = :p6,
-            datizm = :p7,
-            id_ugo_dob_lica = :p8
+            datizm = :p7
         WHERE id = :p9 AND id_sap_ugovor = :p1
         RETURNING datpri, datizm INTO :out0, :out1
     `
@@ -232,12 +228,8 @@ func (r *OracleStore) UpdateUgoEvid(ctx context.Context, e *models.UgoEvid) (*mo
 	result, err := r.DB.ExecContext(ctx, query,
 		sql.Named("p1", e.SapUgovor.ID),
 		sql.Named("p2", e.UgoOrg.ID),
-		sql.Named("p3", e.Ime),
-		sql.Named("p4", e.Telefon),
-		sql.Named("p5", e.Email),
 		sql.Named("p6", e.Status),
 		sql.Named("p7", e.DatIzm),
-		sql.Named("p8", optionalID(e.UgoDobLice.ID)),
 		sql.Named("p9", e.ID),
 		sql.Named("out0", sql.Out{Dest: &createdAt}),
 		sql.Named("out1", sql.Out{Dest: &e.DatIzm}),

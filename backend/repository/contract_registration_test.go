@@ -99,6 +99,8 @@ func TestRegistrationTransaction(t *testing.T) {
 					writes = append(writes, "assignment")
 				case strings.Contains(q, "INSERT INTO TED.UGO_EVID"):
 					writes = append(writes, "evidence")
+					forbidColumns(t, q, "id_ugo_dob_lica", "ime", "telefon", "email")
+					checkBinds(t, q, a)
 					if a[0].Value != 1 || a[1].Value != 101 || a[2].Value != 3 || !strings.Contains(q, "'A',SYSDATE") {
 						t.Fatal("wrong registration values")
 					}
