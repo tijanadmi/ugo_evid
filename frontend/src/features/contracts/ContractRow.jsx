@@ -3,6 +3,7 @@ import Icon from "../../ui/Icon";
 import { value } from "../../utils/contractFormatting";
 import ResponsiblePersons from "./ResponsiblePersons";
 import SupplierAddress from "./SupplierAddress";
+import ContractSlmContacts from "./ContractSlmContacts";
 export default function ContractRow({ item, returnTo }) {
   return (
     <tr>
@@ -33,9 +34,7 @@ export default function ContractRow({ item, returnTo }) {
         <ResponsiblePersons item={item} />
       </td>
       <td className="contact-cell">
-        {value(item, "ime")}
-        <small>{value(item, "email")}</small>
-        <small>{value(item, "telefon")}</small>
+        <ContractSlmContacts item={item} />
       </td>
       <td>
         <Link

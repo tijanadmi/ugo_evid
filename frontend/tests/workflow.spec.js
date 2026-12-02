@@ -64,7 +64,7 @@ async function mockAPI(page, options = {}) {
       if (options.failContracts) return json({ error: 'pregled ugovora trenutno nije dostupan' }, 500);
       if (url.searchParams.get('dobavljac') === 'Nema') return json({ total: 0, items: [] });
       if (url.searchParams.get('page_id') === '2') return json({ total: 21, items: [{ ...contract, id_ugo_evid: 2, br_ugovor: '4600099999' }] });
-      return json({ total: 21, items: [{ ...contract, otvoren_ug: url.pathname.endsWith('/zatvoreni') ? '' : 'X' }] });
+      return json({ total: 21, items: [{ ...contract, ...(options.contacts ? { ime: '', email: '', telefon: '', lica_dobavljaca: options.contacts } : {}), otvoren_ug: url.pathname.endsWith('/zatvoreni') ? '' : 'X' }] });
     }
     return json({ error: 'unknown test route' }, 404);
   });
@@ -78,6 +78,34 @@ async function login(page) {
   await page.getByRole('button', { name: 'Prijavi se', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Aplikacije', exact: true })).toBeVisible();
 }
+
+test('both lists show every SLM with their own contact details', async ({ page }) => {
+  const options = { contacts: [
+    { id: 1, id_ugo_dob_lica_rola: 1, ime: 'Ana SLM', email: 'ana@example.test', telefon: '011 111' },
+    { id: 2, id_ugo_dob_lica_rola: 1, ime: 'Bojan SLM', email: 'bojan@example.test', telefon: '011 222' },
+    { id: 3, id_ugo_dob_lica_rola: 2, ime: 'Tehnicka podrska', email: 'tech@example.test' },
+  ] };
+  await mockAPI(page, options);
+  await login(page);
+  for (const status of ['otvoreni', 'zatvoreni']) {
+    await page.goto(`/ugovori/${status}`);
+    const contacts = page.getByRole('list', { name: 'SLM lica ugovora' }).getByRole('listitem');
+    await expect(contacts).toHaveCount(2);
+    await expect(contacts.nth(0)).toContainText('Ana SLM');
+    await expect(contacts.nth(0)).toContainText('ana@example.test');
+    await expect(contacts.nth(0)).toContainText('011 111');
+    await expect(contacts.nth(1)).toContainText('Bojan SLM');
+    await expect(contacts.nth(1)).toContainText('bojan@example.test');
+    await expect(contacts.nth(1)).toContainText('011 222');
+    await expect(page.locator('.contact-cell')).not.toContainText('Tehnicka podrska');
+  }
+  options.contacts = options.contacts.slice(0, 1);
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'SLM lica ugovora' }).getByRole('listitem')).toHaveCount(1);
+  options.contacts = [];
+  await page.reload();
+  await expect(page.locator('.contact-cell')).toHaveText('—');
+});
 
 test('responsible person filter applies on both contract lists and resets pagination', async ({ page }) => {
   const { calls } = await mockAPI(page);
