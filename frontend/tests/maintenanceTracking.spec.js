@@ -1,5 +1,23 @@
 import { test, expect } from "@playwright/test";
 
+for (const [button, chapter] of [["Dodaj period", "tehnicka-podrska"], ["Dodaj razvojni zahtev", "razvojna-podrska"]]) {
+  test(`context guide preserves draft for ${chapter}`, async ({ page, context }) => {
+    const state = await setup(context);
+    await open(page);
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await page.getByLabel("Napomena", { exact: true }).fill("Tekst koji ostaje u unosu");
+    const newTab = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Uputstvo (novi tab)" }).click();
+    const guide = await newTab;
+    await expect(guide).toHaveURL(new RegExp(`/ugovori/uputstvo#${chapter}$`));
+    await expect(guide.locator(`#${chapter}`)).toBeInViewport();
+    await guide.close();
+    await page.bringToFront();
+    await expect(page.getByRole("textbox", { name: "Napomena", exact: true })).toHaveValue("Tekst koji ostaje u unosu");
+    expect(state.writes).toHaveLength(0);
+  });
+}
+
 async function setup(context, extra = {}) {
   const state = {
     token: null,

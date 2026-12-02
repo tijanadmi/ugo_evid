@@ -1,0 +1,156 @@
+.user-guide {
+  max-width: 1040px;
+  margin: 0 auto;
+  line-height: 1.7;
+}
+.guide-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.guide-heading p {
+  margin: 8px 0;
+}
+.guide-heading small {
+  color: #536276;
+}
+.guide-contents,
+.guide-section {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  margin-bottom: 20px;
+  scroll-margin-top: 24px;
+}
+.guide-contents ol {
+  columns: 2 280px;
+  padding-left: 24px;
+}
+.guide-contents li {
+  break-inside: avoid;
+}
+.user-guide h2 {
+  font-size: 20px;
+  margin-bottom: 16px;
+}
+.user-guide p,
+.user-guide ul,
+.user-guide ol {
+  margin-bottom: 16px;
+}
+.user-guide li {
+  margin-bottom: 8px;
+}
+.user-guide a {
+  color: #4338ca;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide-note {
+  border-left: 3px solid #6354e8;
+  padding: 12px 16px;
+  background: #f5f3ff;
+}
+.guide-back {
+  font-size: 13px;
+}
+.guide-table {
+  overflow-x: auto;
+  margin-bottom: 16px;
+}
+.guide-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.guide-table th,
+.guide-table td {
+  padding: 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.guide-image-button {
+  display: block;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: zoom-in;
+  width: 100%;
+}
+.guide-image-button img,
+.guide-image-preview {
+  max-width: 100%;
+  height: auto;
+}
+.guide-image-preview {
+  display: block;
+  margin: auto;
+}
+.user-guide figure {
+  margin: 20px 0;
+}
+.user-guide figcaption {
+  color: #536276;
+  font-size: 13px;
+}
+.guide-context-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #4338ca;
+}
+@media (max-width: 600px) {
+  .guide-contents,
+  .guide-section {
+    padding: 16px;
+  }
+}
+@media print {
+  body:has(.user-guide) {
+    background: white;
+    color: black;
+  }
+  body:has(.user-guide) .sidebar,
+  body:has(.user-guide) .header,
+  body:has(.user-guide) .skip-link,
+  .guide-heading button,
+  .guide-back {
+    display: none !important;
+  }
+  body:has(.user-guide) .workspace {
+    display: block;
+  }
+  body:has(.user-guide) .workspace-body {
+    margin: 0;
+    width: 100%;
+  }
+  body:has(.user-guide) .workspace-main {
+    padding: 0;
+  }
+  .user-guide {
+    max-width: none;
+    font-size: 11pt;
+  }
+  .guide-contents,
+  .guide-section {
+    border: 0;
+    padding: 0;
+  }
+  .user-guide h2 {
+    break-after: avoid;
+  }
+  .user-guide li,
+  .user-guide tr,
+  .user-guide figure {
+    break-inside: avoid;
+  }
+  .user-guide a {
+    color: black;
+    text-decoration: none;
+  }
+}

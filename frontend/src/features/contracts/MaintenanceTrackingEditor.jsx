@@ -1,4 +1,5 @@
 import DateInput from "../../ui/DateInput";
+import GuideLink from "../help/GuideLink";
 import RequestDeadline from "./RequestDeadline";
 import Icon from "../../ui/Icon";
 import { Link } from "react-router-dom";
@@ -72,6 +73,13 @@ export default function MaintenanceTrackingEditor({
         >
           <form className="contact-editor tracking-editor" onSubmit={save}>
             <div className="tracking-editor-scroll">
+              <GuideLink
+                section={
+                  editor.kind === "periodi"
+                    ? "tehnicka-podrska"
+                    : "razvojna-podrska"
+                }
+              />
               <fieldset disabled={busy || lost || blocked}>
                 {editor.generate ? (
                   <>

@@ -107,6 +107,10 @@ export function WorkspaceLayout() {
             <Icon name="grid" />
             Radni kalendar
           </NavLink>
+          <NavLink to="/ugovori/uputstvo" onClick={() => setMenuOpen(false)}>
+            <Icon name="help" />
+            Korisničko uputstvo
+          </NavLink>
         </nav>
         <div className="sidebar-bottom">
           <Link to="/" onClick={() => setMenuOpen(false)}>

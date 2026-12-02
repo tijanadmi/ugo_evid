@@ -1,4 +1,10 @@
 const paths = {
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .6-1.5 1-1.5 2M12 16v.1" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   upload: (
     <>

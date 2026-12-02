@@ -17,6 +17,7 @@ import Portal from "./pages/Portal";
 import Contracts from "./pages/Contracts";
 import Contract from "./pages/Contract";
 import Partners from "./pages/Partners";
+import ContractGuide from "./pages/ContractGuide";
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -40,6 +41,7 @@ export default function App() {
                 </Route>
               </Route>
               <Route path="/ugovori" element={<WorkspaceLayout />}>
+                <Route path="uputstvo" element={<ContractGuide />} />
                 <Route path="radni-kalendar" element={<WorkCalendar />} />
                 <Route path="partneri" element={<Partners />} />
                 <Route path="detalji/:id" element={<Contract />} />

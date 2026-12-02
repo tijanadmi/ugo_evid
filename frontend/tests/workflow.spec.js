@@ -79,6 +79,25 @@ async function login(page) {
   await expect(page.getByRole('heading', { name: 'Aplikacije', exact: true })).toBeVisible();
 }
 
+test('user guide navigation, chapters and printing are available in the application', async ({ page }) => {
+  await mockAPI(page);
+  await login(page);
+  await page.goto('/ugovori/otvoreni');
+  await page.getByRole('link', { name: 'Korisničko uputstvo', exact: true }).click();
+  await expect(page).toHaveURL(/\/ugovori\/uputstvo$/);
+  await expect(page.getByRole('heading', { name: 'Korisničko uputstvo', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sadržaj uputstva' }).getByRole('link', { name: 'Razvojni zahtevi i fond časova' }).click();
+  await expect(page).toHaveURL(/#razvojna-podrska$/);
+  await expect(page.locator('#razvojna-podrska')).toBeInViewport();
+  await page.evaluate(() => { window.print = () => { window.guidePrinted = true; }; });
+  await page.getByRole('button', { name: 'Štampaj / Sačuvaj kao PDF' }).click();
+  expect(await page.evaluate(() => window.guidePrinted)).toBe(true);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Štampaj / Sačuvaj kao PDF' })).toBeHidden();
+  await expect(page.locator('#sabloni')).toContainText('{{datum_potpisa}}');
+});
+
 test('both lists show every SLM with their own contact details', async ({ page }) => {
   const options = { contacts: [
     { id: 1, id_ugo_dob_lica_rola: 1, ime: 'Ana SLM', email: 'ana@example.test', telefon: '011 111' },
