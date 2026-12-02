@@ -93,14 +93,13 @@ export default function ContractTable({ status }) {
           <p>Pregled ugovora, dobavljača i odgovornih lica.</p>
         </div>
         <div className="contract-heading-actions">
-          {isOpen && (
-            <ExportContractsButton
-              orgID={orgID}
-              supplier={supplier}
-              responsible={responsible}
-              disabled={loading || !!error}
-            />
-          )}
+          <ExportContractsButton
+            status={status}
+            orgID={orgID}
+            supplier={supplier}
+            responsible={responsible}
+            disabled={loading || !!error}
+          />
           {isOpen && permissions.writableOrganizations.length > 0 && (
             <button className="button primary" onClick={() => setPicking(true)}>
               Izaberi ugovor

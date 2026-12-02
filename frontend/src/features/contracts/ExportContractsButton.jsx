@@ -5,6 +5,7 @@ import Icon from "../../ui/Icon";
 
 export default function ExportContractsButton({
   supplier,
+  status = "otvoreni",
   responsible = "",
   orgID = 0,
   disabled,
@@ -23,13 +24,13 @@ export default function ExportContractsButton({
         odgovorno_lice: responsible,
         id_ugo_org: orgID,
       });
-      const blob = await api(`/ugo_evid/otvoreni/excel?${params}`, {
+      const blob = await api(`/ugo_evid/${status}/excel?${params}`, {
         responseType: "blob",
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "otvoreni-ugovori.xlsx";
+      link.download = `${status}-ugovori.xlsx`;
       document.body.append(link);
       link.click();
       link.remove();
@@ -48,7 +49,7 @@ export default function ExportContractsButton({
       className="button"
       disabled={disabled || busy}
       onClick={download}
-      title="Izvoz svih otvorenih ugovora koji odgovaraju aktivnom filteru"
+      title="Izvoz svih ugovora koji odgovaraju aktivnom filteru"
     >
       <Icon name="file" />
       {busy ? "Priprema Excel fajla…" : "Izvezi u Excel"}

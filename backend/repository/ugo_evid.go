@@ -42,7 +42,7 @@ dl.status AS c25
  FROM TED.UGO_EVID e
         JOIN TED.SAP_UGOVORI su ON su.id = e.id_sap_ugovor
         JOIN TED.UGO_ORG o      ON o.id = e.id_ugo_org
-        LEFT JOIN TED.UGO_EVID_LICA el ON el.id_ugo_evid=e.id AND el.status='A' AND el.id_ugo_dob_lica_rola=1
+        LEFT JOIN (SELECT id_ugo_evid, CASE WHEN COUNT(*)=1 THEN MAX(id_ugo_dob_lica) END id_ugo_dob_lica FROM TED.UGO_EVID_LICA WHERE status='A' AND id_ugo_dob_lica_rola=1 GROUP BY id_ugo_evid) el ON el.id_ugo_evid=e.id
         LEFT JOIN TED.UGO_DOB_LICA dl ON dl.id = el.id_ugo_dob_lica
         WHERE e.id = :p1
     `
@@ -128,7 +128,7 @@ COUNT(*) OVER() AS c26
  FROM TED.UGO_EVID e
         JOIN TED.SAP_UGOVORI su ON su.id = e.id_sap_ugovor
         JOIN TED.UGO_ORG o      ON o.id = e.id_ugo_org
-        LEFT JOIN TED.UGO_EVID_LICA el ON el.id_ugo_evid=e.id AND el.status='A' AND el.id_ugo_dob_lica_rola=1
+        LEFT JOIN (SELECT id_ugo_evid, CASE WHEN COUNT(*)=1 THEN MAX(id_ugo_dob_lica) END id_ugo_dob_lica FROM TED.UGO_EVID_LICA WHERE status='A' AND id_ugo_dob_lica_rola=1 GROUP BY id_ugo_evid) el ON el.id_ugo_evid=e.id
         LEFT JOIN TED.UGO_DOB_LICA dl ON dl.id = el.id_ugo_dob_lica
         WHERE ` + accessPredicate(ctx, "e.id_ugo_org", "e.id_ugo_org = :p1") + `
     `

@@ -62,6 +62,11 @@ func (r *OracleStore) ChangeContractPerson(ctx context.Context, contract, user i
 	if user < 1 || contract < 1 || (remove && (p.ID < 1 || p.Version < 1)) || (!remove && (p.PersonID < 1 || p.RoleID < 1)) {
 		return ErrContractPeople
 	}
+	if !remove && (p.PreviousSLM < 0 || p.PreviousVersion < 0 ||
+		(p.PreviousSLM == 0 && p.PreviousVersion != 0) ||
+		(p.PreviousSLM > 0 && (p.RoleID != 1 || p.PreviousVersion < 1))) {
+		return ErrContractPeople
+	}
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -126,10 +131,10 @@ func (r *OracleStore) ChangeContractPerson(ctx context.Context, contract, user i
 		if valid != 1 {
 			return ErrContractPeople
 		}
-		if p.RoleID == 1 {
+		if p.PreviousSLM > 0 {
 			var current int
 			var version int64
-			err = tx.QueryRowContext(ctx, `SELECT id,version FROM TED.UGO_EVID_LICA WHERE id_ugo_evid=:id AND id_ugo_dob_lica_rola=1 AND status='A'`, sql.Named("id", contract)).Scan(&current, &version)
+			err = tx.QueryRowContext(ctx, `SELECT id,version FROM TED.UGO_EVID_LICA WHERE id_ugo_evid=:id AND id=:previous AND id_ugo_dob_lica<>:person AND id_ugo_dob_lica_rola=1 AND status='A'`, sql.Named("id", contract), sql.Named("previous", p.PreviousSLM), sql.Named("person", p.PersonID)).Scan(&current, &version)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}

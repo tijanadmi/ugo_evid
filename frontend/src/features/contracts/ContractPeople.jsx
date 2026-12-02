@@ -37,13 +37,14 @@ export default function ContractPeople({ item }) {
   const currentSLM = items.find(
     (p) => p.status === "A" && p.id_ugo_dob_lica_rola === 1,
   );
-  function open(role) {
+  function open(role, previous = null) {
     setBlocked(false);
     setEditor({
       role: String(role || ""),
       person: "",
-      previous: currentSLM?.id || 0,
-      version: currentSLM?.version || "0",
+      previous: previous?.id || 0,
+      version: previous?.version || "0",
+      previousName: previous?.ime || "",
     });
   }
   async function save(remove = false, createdPerson = null) {
@@ -101,7 +102,7 @@ export default function ContractPeople({ item }) {
             disabled={query.isFetching || !!query.error || contacts.busy}
             onClick={() => open(1)}
           >
-            {currentSLM ? "Promeni SLM-a" : "Izaberi SLM-a"}
+            Dodaj SLM-a
           </button>{" "}
           <button
             className="button"
@@ -142,6 +143,15 @@ export default function ContractPeople({ item }) {
                 <RowMenu
                   label={`Akcije za lice ${p.ime}`}
                   actions={[
+                    ...(p.id_ugo_dob_lica_rola === 1
+                      ? [
+                          {
+                            label: "Zameni ovog SLM-a",
+                            icon: "edit",
+                            onClick: () => open(1, p),
+                          },
+                        ]
+                      : []),
                     {
                       label: "Izmeni podatke lica",
                       icon: "edit",
@@ -198,7 +208,7 @@ export default function ContractPeople({ item }) {
               Uloga na ugovoru
               <select
                 required
-                disabled={busy || blocked}
+                disabled={busy || blocked || !!editor.previous}
                 value={editor.role}
                 onChange={(e) => setEditor({ ...editor, role: e.target.value })}
               >
@@ -221,11 +231,21 @@ export default function ContractPeople({ item }) {
                 }
               >
                 <option value="">Izaberite lice</option>
-                {(query.data?.candidates || []).map((p) => (
-                  <option key={p.id_ugo_dob_lica} value={p.id_ugo_dob_lica}>
-                    {p.ime} — {p.email}
-                  </option>
-                ))}
+                {(query.data?.candidates || [])
+                  .filter(
+                    (p) =>
+                      !items.some(
+                        (link) =>
+                          link.status === "A" &&
+                          link.id_ugo_dob_lica_rola === Number(editor.role) &&
+                          link.id_ugo_dob_lica === p.id_ugo_dob_lica,
+                      ),
+                  )
+                  .map((p) => (
+                    <option key={p.id_ugo_dob_lica} value={p.id_ugo_dob_lica}>
+                      {p.ime} — {p.email}
+                    </option>
+                  ))}
               </select>
             </label>
             {roles.error && <p role="alert">{roles.error.message}</p>}
@@ -247,10 +267,11 @@ export default function ContractPeople({ item }) {
               Za novo lice prvo izaberite ulogu na ugovoru. Čuvanjem novog lica
               ono se dodaje u imenik i odmah povezuje sa ovim ugovorom.
             </p>
-            {editor.role === "1" && currentSLM && (
+            {editor.previous > 0 && (
               <p>
-                Čuvanjem novog SLM-a završava se prethodno SLM angažovanje na
-                ovom ugovoru.
+                Menjate SLM-a: <strong>{editor.previousName}</strong>. Čuvanjem
+                se završava samo njegovo angažovanje. Ostali SLM-ovi ostaju
+                angažovani na ugovoru.
               </p>
             )}
             {blocked && (

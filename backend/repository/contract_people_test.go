@@ -10,7 +10,7 @@ import (
 )
 
 func TestContractPeopleReplaceSLM(t *testing.T) {
-	for _, mode := range []string{"ok", "stale", "foreign", "inactive", "locked", "closed", "insert_failure"} {
+	for _, mode := range []string{"ok", "stale", "foreign", "inactive", "locked", "closed", "insert_failure", "add", "duplicate"} {
 		t.Run(mode, func(t *testing.T) {
 			writes := []string{}
 			store, tx := editStore(t, func(q string, args []driver.NamedValue) (driver.Rows, error) {
@@ -45,6 +45,13 @@ func TestContractPeopleReplaceSLM(t *testing.T) {
 				case strings.Contains(q, "UGO_DOB_LICA_ROLE"):
 					return editRows(int64(1)), nil
 				case strings.Contains(q, "SELECT id,version"):
+					if mode == "add" || mode == "duplicate" {
+						t.Fatal("adding a SLM must not query or replace an existing SLM")
+					}
+					if !strings.Contains(q, "id=:previous") || !strings.Contains(q, "id_ugo_dob_lica<>:person") {
+						t.Fatal("replacement must target the selected link and exclude the same person")
+					}
+
 					v := int64(2)
 					if mode == "stale" {
 						v = 3
@@ -56,6 +63,9 @@ func TestContractPeopleReplaceSLM(t *testing.T) {
 			}, func(q string, args []driver.NamedValue) (driver.Result, error) {
 				checkBinds(t, q, args)
 				writes = append(writes, q)
+				if mode == "duplicate" {
+					return nil, errors.New("ORA-00001")
+				}
 				if strings.Contains(q, "INSERT") && mode == "insert_failure" {
 					return nil, errors.New("insert failed")
 				}
@@ -64,7 +74,24 @@ func TestContractPeopleReplaceSLM(t *testing.T) {
 				}
 				return driver.RowsAffected(1), nil
 			})
-			err := store.ChangeContractPerson(context.Background(), 9, 5, models.ContractPersonChange{PersonID: 8, RoleID: 1, PreviousSLM: 4, PreviousVersion: 2}, false)
+			change := models.ContractPersonChange{PersonID: 8, RoleID: 1, PreviousSLM: 4, PreviousVersion: 2}
+			if mode == "add" || mode == "duplicate" {
+				change.PreviousSLM = 0
+				change.PreviousVersion = 0
+			}
+			err := store.ChangeContractPerson(context.Background(), 9, 5, change, false)
+			if mode == "add" {
+				if err != nil || !tx.committed || len(writes) != 1 || !strings.Contains(writes[0], "INSERT") {
+					t.Fatal("adding changed existing SLM", err)
+				}
+				return
+			}
+			if mode == "duplicate" {
+				if !errors.Is(err, ErrContractPeople) || !tx.rolledBack {
+					t.Fatal("duplicate not rejected", err)
+				}
+				return
+			}
 			if (err == nil) != (mode == "ok") || tx.committed != (mode == "ok") {
 				t.Fatalf("%v committed=%v", err, tx.committed)
 			}

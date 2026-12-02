@@ -89,6 +89,11 @@ func (r *OracleStore) ExportOpenContracts(ctx context.Context, orgID int, suppli
 	return items, err
 }
 
+func (r *OracleStore) ExportClosedContracts(ctx context.Context, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, error) {
+	items, _, err := r.listContracts(ctx, false, 0, 10001, orgID, supplier, true, responsible...)
+	return items, err
+}
+
 func (r *OracleStore) listContracts(ctx context.Context, open bool, offset, limit, orgID int, supplier string, contacts bool, responsible ...string) ([]models.UgoEvidProsireni, int, error) {
 	if orgID < 1 {
 		return nil, 0, fmt.Errorf("invalid organization ID")
@@ -155,10 +160,10 @@ const prosireniSelect = `SELECT
  v.odg_zap_1, v.naziv_odg_zap_1, v.odg_zap_2, v.naziv_odg_zap_2,
  v.odg_zap_3, v.naziv_odg_zap_3, v.odg_zap_4, v.naziv_odg_zap_4,
  v.odg_zap_5, v.naziv_odg_zap_5, v.odg_zap_6, v.naziv_odg_zap_6,
- (SELECT l.ime FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1),
- (SELECT l.telefon FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1),
- (SELECT l.email FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1), v.status, v.datpri, v.datizm,
- (SELECT a.id_ugo_dob_lica FROM TED.UGO_EVID_LICA a WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1) AS id_ugo_dob_lica,
+ (SELECT CASE WHEN COUNT(*)=1 THEN MAX(l.ime) END FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1),
+ (SELECT CASE WHEN COUNT(*)=1 THEN MAX(l.telefon) END FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1),
+ (SELECT CASE WHEN COUNT(*)=1 THEN MAX(l.email) END FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1), v.status, v.datpri, v.datizm,
+ (SELECT CASE WHEN COUNT(*)=1 THEN MAX(a.id_ugo_dob_lica) END FROM TED.UGO_EVID_LICA a WHERE a.id_ugo_evid=v.id_ugo_evid AND a.status='A' AND a.id_ugo_dob_lica_rola=1) AS id_ugo_dob_lica,
  v.adresa, v.grad`
 
 func scanProsireni(rows interface{ Scan(...any) error }, m *models.UgoEvidProsireni) error {

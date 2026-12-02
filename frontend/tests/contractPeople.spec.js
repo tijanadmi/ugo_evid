@@ -1,5 +1,26 @@
 import { test, expect } from "@playwright/test";
 
+test("adding a second SLM retains the first and sends no replacement", async ({
+  page,
+  context,
+}) => {
+  const state = await setup(context);
+  await page.goto("/ugovori/detalji/9");
+  await page.getByRole("button", { name: "Dodaj SLM-a", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lice na ugovoru" });
+  await expect(
+    dialog.getByLabel("Lice dobavljača").locator('option[value="7"]'),
+  ).toHaveCount(0);
+  await dialog.getByLabel("Lice dobavljača").selectOption("8");
+  await dialog.getByRole("button", { name: "Sačuvaj angažovanje" }).click();
+  await expect(dialog).toHaveCount(0);
+  const people = page.getByRole("list", { name: "Lica ugovora" });
+  await expect(people).toContainText("Ana");
+  await expect(people).toContainText("Bojan");
+  expect(state.writes[0].prethodni_slm).toBe(0);
+  expect(state.writes[0].prethodna_verzija).toBe("0");
+});
+
 async function setup(context, writable = true) {
   const state = {
     writes: [],
@@ -65,9 +86,9 @@ async function setup(context, writable = true) {
         if (request.method() === "DELETE")
           state.items.find((p) => p.id === body.id).status = "P";
         else {
-          if (body.id_ugo_dob_lica_rola === 1)
+          if (body.prethodni_slm)
             state.items
-              .filter((p) => p.id_ugo_dob_lica_rola === 1)
+              .filter((p) => p.id === body.prethodni_slm)
               .forEach((p) => (p.status = "P"));
           state.items.push({
             ...body,
@@ -115,8 +136,15 @@ test("replace SLM only on this contract and preserve previous assignment", async
   context,
 }) => {
   const state = await setup(context);
+  state.items.push({
+    ...state.items[0],
+    id: 20,
+    id_ugo_dob_lica: 12,
+    ime: "Drugi SLM",
+  });
   await page.goto("/ugovori/detalji/9");
-  await page.getByRole("button", { name: "Promeni SLM-a" }).click();
+  await page.getByRole("button", { name: "Akcije za lice Ana" }).click();
+  await page.getByRole("menuitem", { name: "Zameni ovog SLM-a" }).click();
   const dialog = page.getByRole("dialog", { name: "Lice na ugovoru" });
   await dialog.getByLabel("Lice dobavljača").selectOption("8");
   await dialog.getByRole("button", { name: "Sačuvaj angažovanje" }).click();
@@ -127,6 +155,7 @@ test("replace SLM only on this contract and preserve previous assignment", async
   await expect(
     page.getByRole("list", { name: "Lica ugovora" }),
   ).not.toContainText("Ana");
+  await expect(page.getByRole("list", { name: "Lica ugovora" })).toContainText("Drugi SLM");
   expect(state.writes[0]).toEqual({
     id_ugo_dob_lica: 8,
     id_ugo_dob_lica_rola: 1,
@@ -144,7 +173,8 @@ test("stale replacement stays open and viewer has no mutation actions", async ({
   const state = await setup(context);
   state.conflict = true;
   await page.goto("/ugovori/detalji/9");
-  await page.getByRole("button", { name: "Promeni SLM-a" }).click();
+  await page.getByRole("button", { name: "Akcije za lice Ana" }).click();
+  await page.getByRole("menuitem", { name: "Zameni ovog SLM-a" }).click();
   const dialog = page.getByRole("dialog", { name: "Lice na ugovoru" });
   await dialog.getByLabel("Lice dobavljača").selectOption("8");
   await dialog.getByRole("button", { name: "Sačuvaj angažovanje" }).click();
@@ -166,7 +196,7 @@ test("read-only organization can view assigned people but cannot change them", a
   await expect(page.getByRole("list", { name: "Lica ugovora" })).toContainText(
     "Ana",
   );
-  await expect(page.getByRole("button", { name: "Promeni SLM-a" })).toHaveCount(
+  await expect(page.getByRole("button", { name: "Dodaj SLM-a" })).toHaveCount(
     0,
   );
   await expect(

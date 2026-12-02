@@ -8,6 +8,7 @@ import (
 
 type Store interface {
 	ExportOpenContracts(ctx context.Context, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, error)
+	ExportClosedContracts(ctx context.Context, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, error)
 	GetCalendar(context.Context, int) (*models.CalendarYear, error)
 	ChangeCalendar(context.Context, int, models.CalendarChange) error
 	GetTracking(context.Context, int) (*models.TrackingData, error)

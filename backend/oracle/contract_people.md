@@ -29,9 +29,10 @@ Pre toga pregledati spoljne view-ove, trigere i izveštaje koji je eventualno ko
 Tehnička podrška nije obavezna i ne prenosi se svim
 ugovorima automatski. U tabeli nema DATUM_OD/DATUM_DO.
 
-STATUS A/P u vezi označava aktivno/prethodno angažovanje. Jedinstveni indeksi
-dozvoljavaju najviše jednog aktivnog SLM-a po ugovoru i sprečavaju duplu aktivnu
-vezu istog lica i uloge. VERSION štiti od zastarelih izmena.
+STATUS A/P u vezi označava aktivno/prethodno angažovanje. Posle migracije
+contract_multiple_slm.sql ugovor može imati više ravnopravnih aktivnih SLM-ova.
+Jedinstveni indeks sprečava duplu aktivnu vezu istog lica i uloge.
+VERSION štiti od zastarelih izmena.
 ID_KORISNIKA je prazan samo za migrirane veze, jer stvarni autor stare veze nije poznat.
 
 SLM se evidentira isklju?ivo kroz UGO_EVID_LICA. Ime, telefon i email ?itaju se
@@ -61,13 +62,29 @@ nije kompatibilan sa uklonjenim kolonama. Frontend za ovu doradu nema izmene.
 Ranije migracije ne pokretati ponovo nakon uklanjanja kolona.
 Skripta nije izvr?ena na Oracle bazi u ovom okru?enju.
 
+## Više SLM-ova po ugovoru
+
+Za ovu doradu, nakon prethodnih migracija, napraviti rezervnu kopiju i zaustaviti
+stari backend. Kao TED pokrenuti **contract_multiple_slm.sql**, pa postaviti novi
+backend i frontend. Ne ponavljati starije migracije nakon ovog koraka.
+
+Skripta prilagođava oba view-a i uklanja samo UQ_EVID_LICA_SLM_A. Zadržava
+UQ_EVID_LICA_ACTIVE i postojeća angažovanja. UGO_EVID_PROSIRENI_V ostaje jedan
+red po ugovoru. Njegove stare pojedinačne kolone IME/TELEFON/EMAIL imaju vrednost
+samo kada postoji tačno jedan aktivni SLM; sa više SLM-ova su NULL jer ne postoji
+glavni SLM. Spoljni izveštaji za sva lica koriste UGO_EVID_LICA_V, a aplikacija
+koristi listu angažovanja. Excel dodaje grupe SLM 1, SLM 2 itd.
+
+SQL nije izvršen na Oracle bazi tokom lokalne provere.
+
 ## Rad u aplikaciji
 
 - Unos ugovora: izbor aktivnog SLM-a ili unos novog, čak i kada već postoje drugi.
   Lice, ugovor i početno angažovanje čuvaju se u istoj transakciji.
-- Detalji ugovora: „Promeni SLM-a“, „Dodaj lice na ugovor“, „Završi angažovanje“.
+- Detalji ugovora: „Dodaj SLM-a“, „Dodaj lice na ugovor“, „Završi angažovanje“.
   Novo lice iz ovog dijaloga prvo se sačuva u imeniku, a zatim ga aplikacija automatski povezuje sa ugovorom u izabranoj ulozi. Ako povezivanje ne uspe, lice ostaje u imeniku i aplikacija prikazuje poruku; ne treba ponavljati unos lica, već ga izabrati iz liste za ponovno povezivanje.
-- Zamena SLM-a pasivizira prethodnu vezu i dodaje novu u jednoj transakciji.
+- „Zameni ovog SLM-a“ u meniju konkretnog lica pasivizira samo izabranu prethodnu
+  vezu i dodaje novu u jednoj transakciji. Ostali SLM-ovi ostaju angažovani.
   Prethodna angažovanja ostaju dostupna. Nema fizičkog brisanja veze.
 - „Moji partneri“ ostaje zajednički imenik. Izmena imena/telefona/emaila utiče na
   sva angažovanja. Brisanje lica koje ima veze sa ugovorima nije dozvoljeno.

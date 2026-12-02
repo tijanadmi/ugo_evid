@@ -8,7 +8,10 @@ import (
 	"time"
 )
 
-func (s *Server) ExportOpenContracts(c *gin.Context) {
+func (s *Server) ExportOpenContracts(c *gin.Context)   { s.exportContracts(c, true) }
+func (s *Server) ExportClosedContracts(c *gin.Context) { s.exportContracts(c, false) }
+
+func (s *Server) exportContracts(c *gin.Context, open bool) {
 	var req struct {
 		Responsible string `form:"odgovorno_lice" binding:"max=200"`
 		Supplier    string `form:"dobavljac" binding:"max=200"`
@@ -23,7 +26,14 @@ func (s *Server) ExportOpenContracts(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
 	defer cancel()
-	items, err := s.store.ExportOpenContracts(ctx, org, strings.TrimSpace(req.Supplier), strings.TrimSpace(req.Responsible))
+	export := s.store.ExportOpenContracts
+	sheet, filename := "Otvoreni ugovori", "otvoreni-ugovori.xlsx"
+	if !open {
+		export = s.store.ExportClosedContracts
+		sheet = "Zatvoreni ugovori"
+		filename = "zatvoreni-ugovori.xlsx"
+	}
+	items, err := export(ctx, org, strings.TrimSpace(req.Supplier), strings.TrimSpace(req.Responsible))
 	if err != nil {
 		log.Error().Err(err).Msg("cannot export contracts")
 		c.JSON(500, gin.H{"error": "Izvoz ugovora trenutno nije dostupan."})
@@ -33,13 +43,13 @@ func (s *Server) ExportOpenContracts(c *gin.Context) {
 		c.JSON(422, gin.H{"error": "Izvoz podržava do 10.000 ugovora. Sužite filter dobavljača."})
 		return
 	}
-	data, err := contractsWorkbook(items)
+	data, err := contractsWorkbook(items, sheet)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot create workbook")
 		c.JSON(500, gin.H{"error": "Excel fajl nije moguće kreirati."})
 		return
 	}
 	c.Header("Cache-Control", "no-store")
-	c.Header("Content-Disposition", `attachment; filename="otvoreni-ugovori.xlsx"`)
+	c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
 	c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 }

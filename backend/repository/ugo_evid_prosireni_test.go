@@ -10,11 +10,14 @@ import (
 )
 
 func TestResponsibleFilterAppliesToCountListAndExport(t *testing.T) {
-	for _, mode := range []string{"open", "closed", "export"} {
+	for _, mode := range []string{"open", "closed", "export", "closed-export"} {
 		t.Run(mode, func(t *testing.T) {
 			calls := 0
 			store := testSchemaStore(t, &schemaConn{query: func(q string, args []driver.NamedValue) (driver.Rows, error) {
 				calls++
+				if mode == "closed-export" && !strings.Contains(q, "v.otvoren_ug IS NULL") {
+					t.Fatal("closed export includes open contracts")
+				}
 				checkBinds(t, q, args)
 				for _, fragment := range []string{"v.id_ugo_org = :org_id", "EXISTS (SELECT 1 FROM TED.SAP_ODGLICA", "o.id_sap_ugovori=v.id_sap_ugovor", "UPPER(o.naziv_odg_zap)", "UPPER(o.odg_zap)"} {
 					if !strings.Contains(q, fragment) {
@@ -32,7 +35,9 @@ func TestResponsibleFilterAppliesToCountListAndExport(t *testing.T) {
 				return &schemaRows{width: 45}, nil
 			}})
 			var err error
-			if mode == "export" {
+			if mode == "closed-export" {
+				_, err = store.ExportClosedContracts(context.Background(), 2, "Firma", " Ana_%! ")
+			} else if mode == "export" {
 				_, err = store.ExportOpenContracts(context.Background(), 2, "Firma", " Ana_%! ")
 			} else {
 				_, _, err = store.GetUgoEvidProsireniPaged(context.Background(), mode == "open", 0, 20, 2, "Firma", " Ana_%! ")

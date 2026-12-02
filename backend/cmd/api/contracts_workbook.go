@@ -10,23 +10,30 @@ import (
 )
 
 // The first four rows form the report heading; contract records start at row 5.
-func contractsWorkbook(items []models.UgoEvidProsireni) ([]byte, error) {
+func contractsWorkbook(items []models.UgoEvidProsireni, sheetName ...string) ([]byte, error) {
 	f := excelize.NewFile()
 	defer f.Close()
-	const sheet = "Otvoreni ugovori"
+	sheet := "Otvoreni ugovori"
+	if len(sheetName) > 0 {
+		sheet = sheetName[0]
+	}
 	if err := f.SetSheetName("Sheet1", sheet); err != nil {
 		return nil, err
 	}
 	supportCount := 3
+	slmCount := 1
 	for _, item := range items {
+		if n := len(workbookSLMs(item)); n > slmCount {
+			slmCount = n
+		}
 		if n := len(workbookSupport(item)); n > supportCount {
 			supportCount = n
 		}
 	}
-	if supportCount > (16384-25)/3 {
+	if supportCount+slmCount > (16384-22)/3 {
 		return nil, fmt.Errorf("too many support contacts for Excel")
 	}
-	if err := formatContractsWorkbook(f, sheet, len(items), supportCount); err != nil {
+	if err := formatContractsWorkbook(f, sheet, len(items), supportCount, slmCount); err != nil {
 		return nil, err
 	}
 	for i, m := range items {
@@ -44,7 +51,15 @@ func contractsWorkbook(items []models.UgoEvidProsireni) ([]byte, error) {
 			m.NazivOdgZap4, m.OdgZap4,
 			m.NazivOdgZap5, m.OdgZap5,
 			m.NazivOdgZap6, m.OdgZap6,
-			m.Ime, m.Telefon, m.Email,
+		}
+		slms := workbookSLMs(m)
+		for j := 0; j < slmCount; j++ {
+			if j < len(slms) {
+				p := slms[j]
+				values = append(values, p.Ime, p.Telefon, p.Email)
+			} else {
+				values = append(values, "", "", "")
+			}
 		}
 		for _, p := range workbookSupport(m) {
 			values = append(values, p.Ime, p.Telefon, p.Email)
@@ -71,6 +86,20 @@ func workbookDate(value *time.Time) string {
 	return value.Format("02.01.2006")
 }
 
+func workbookSLMs(m models.UgoEvidProsireni) []models.UgoDobLiceKontakt {
+	out := []models.UgoDobLiceKontakt{}
+	for _, p := range m.LicaDobavljaca {
+		if p.RoleID == 1 {
+			out = append(out, p)
+		}
+	}
+	// Compatibility with older API fixtures/single-contact consumers.
+	if len(out) == 0 && (m.Ime != "" || m.Telefon != "" || m.Email != "") {
+		out = append(out, models.UgoDobLiceKontakt{Ime: m.Ime, Telefon: m.Telefon, Email: m.Email})
+	}
+	return out
+}
+
 // Role 1 is SLM; other assigned roles are the supplier support team.
 func workbookSupport(m models.UgoEvidProsireni) []models.UgoDobLiceKontakt {
 	out := []models.UgoDobLiceKontakt{}
@@ -82,8 +111,8 @@ func workbookSupport(m models.UgoEvidProsireni) []models.UgoDobLiceKontakt {
 	return out
 }
 
-func formatContractsWorkbook(f *excelize.File, sheet string, count, supportCount int) error {
-	lastCol, _ := excelize.ColumnNumberToName(25 + 3*supportCount)
+func formatContractsWorkbook(f *excelize.File, sheet string, count, supportCount, slmCount int) error {
+	lastCol, _ := excelize.ColumnNumberToName(22 + 3*(supportCount+slmCount))
 	border := []excelize.Border{
 		{Type: "left", Color: "000000", Style: 1},
 		{Type: "right", Color: "000000", Style: 1},
@@ -165,9 +194,33 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count, supportCount
 			return err
 		}
 	}
+	for i := 0; i < slmCount; i++ {
+		first, _ := excelize.ColumnNumberToName(23 + 3*i)
+		last, _ := excelize.ColumnNumberToName(25 + 3*i)
+		if err := style(first+"3", last+"4", "FFFF00", true, false, "center"); err != nil {
+			return err
+		}
+		if err := f.MergeCell(sheet, first+"3", last+"3"); err != nil {
+			return err
+		}
+		if slmCount > 1 {
+			if err := f.SetCellStr(sheet, first+"3", fmt.Sprintf("SLM %d - Service Level Manager PARTNER", i+1)); err != nil {
+				return err
+			}
+		}
+		for j, label := range []string{"Ime i prezime", "Telefon", "Email"} {
+			col, _ := excelize.ColumnNumberToName(23 + 3*i + j)
+			if err := f.SetCellStr(sheet, col+"4", label); err != nil {
+				return err
+			}
+			if err := f.SetColWidth(sheet, col, col, []float64{30, 23, 38}[j]); err != nil {
+				return err
+			}
+		}
+	}
 	for i := 0; i < supportCount; i++ {
-		first, _ := excelize.ColumnNumberToName(26 + 3*i)
-		last, _ := excelize.ColumnNumberToName(28 + 3*i)
+		first, _ := excelize.ColumnNumberToName(23 + 3*slmCount + 3*i)
+		last, _ := excelize.ColumnNumberToName(25 + 3*slmCount + 3*i)
 		if err := style(first+"3", last+"4", "D9D9D9", true, false, "center"); err != nil {
 			return err
 		}
@@ -178,7 +231,7 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count, supportCount
 			return err
 		}
 		for j, label := range []string{"Ime i prezime", "Telefon", "Email"} {
-			col, _ := excelize.ColumnNumberToName(26 + 3*i + j)
+			col, _ := excelize.ColumnNumberToName(23 + 3*slmCount + 3*i + j)
 			if err := f.SetCellStr(sheet, col+"4", label); err != nil {
 				return err
 			}

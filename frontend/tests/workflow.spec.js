@@ -44,7 +44,7 @@ async function mockAPI(page, options = {}) {
       return json({ access_token: 'renewed', access_token_expires_at: future(15) });
     }
     expect(req.headers().authorization).toBe(`Bearer ${options.expired ? 'renewed' : 'access'}`);
-    if (url.pathname === '/api/ugo_evid/otvoreni/excel') {
+    if (['/api/ugo_evid/otvoreni/excel', '/api/ugo_evid/zatvoreni/excel'].includes(url.pathname)) {
       if (options.exportFails) return json({error:'Izvoz nije dostupan'},500);
       return route.fulfill({contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',body:Buffer.from('mock-xlsx')});
     }
@@ -109,7 +109,24 @@ test('Excel export uses active supplier filter, downloads and reports failure', 
   options.exportFails=true;await button.click();
   await expect(page.getByRole('alert')).toContainText('Izvoz nije dostupan');
   await expect(button).toBeEnabled();
-  await page.goto('/ugovori/zatvoreni');await expect(button).toHaveCount(0);
+  await page.goto('/ugovori/zatvoreni');await expect(button).toBeVisible();
+});
+
+test('Closed Excel export uses active supplier filter, downloads and reports failure', async ({ page }) => {
+  const options={};const {calls}=await mockAPI(page,options);await login(page);
+  await page.goto('/ugovori/zatvoreni?dobavljac=Primer&odgovorno_lice=00123&page_id=2');
+  const button=page.getByRole('button',{name:'Izvezi u Excel',exact:true});
+  await expect(button).toBeEnabled();
+  const downloaded=page.waitForEvent('download');await button.click();
+  expect((await downloaded).suggestedFilename()).toBe('zatvoreni-ugovori.xlsx');
+  const request=calls.find(url=>url.pathname.endsWith('/excel'));
+  expect(request.searchParams.get('dobavljac')).toBe('Primer');
+  expect(request.searchParams.get('odgovorno_lice')).toBe('00123');
+  expect(request.searchParams.has('page_id')).toBe(false);
+  options.exportFails=true;await button.click();
+  await expect(page.getByRole('alert')).toContainText('Izvoz nije dostupan');
+  await expect(button).toBeEnabled();
+  await page.goto('/ugovori/zatvoreni');await expect(button).toBeVisible();
 });
 
 test('my partners navigation, contacts, pagination, empty and denied organization', async ({ page }) => {
