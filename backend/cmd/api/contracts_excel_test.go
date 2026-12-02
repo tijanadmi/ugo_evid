@@ -19,10 +19,13 @@ type exportStore struct {
 	rows []models.UgoEvidProsireni
 }
 
-func (s *exportStore) ExportOpenContracts(_ context.Context, org int, supplier string) ([]models.UgoEvidProsireni, error) {
+func (s *exportStore) ExportOpenContracts(_ context.Context, org int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, error) {
 	s.called = true
 	s.orgID = org
 	s.supplier = supplier
+	if len(responsible) > 0 {
+		s.responsible = responsible[0]
+	}
 	return s.rows, s.err
 }
 
@@ -47,13 +50,13 @@ func TestContractsExcel(t *testing.T) {
 			}
 			if tc.count > 0 {
 				d := time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC)
-				store.rows[0] = models.UgoEvidProsireni{BrUgovor: "00123", PredmetUgovora: "=1+1", Naziv: "Čačak & partner", PocetakUG: &d, Telefon: "+381001", OtvorenUG: "X", Godina: "2026", JN: "327 23", BrPozPlana: "0127-23", UgovorDMS: "500-00-UGO", NazivOdgZap1: "Prvo lice", NazivOdgZap6: "Šesto lice", Ime: "Kontakt osoba", Email: "kontakt@example.com"}
+				store.rows[0] = models.UgoEvidProsireni{BrUgovor: "00123", PredmetUgovora: "=1+1", Naziv: "Čačak & partner", PocetakUG: &d, Telefon: "+381001", OtvorenUG: "X", Godina: "2026", JN: "327 23", BrPozPlana: "0127-23", UgovorDMS: "500-00-UGO", NazivOdgZap1: "Prvo lice", OdgZap1: "001234", NazivOdgZap6: "Šesto lice", Ime: "Kontakt osoba", Email: "kontakt@example.com"}
 			}
 			s, err := NewServer(util.Config{ActiveUserStatus: "A", TokenSymmetricKey: strings.Repeat("k", 32)}, store)
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := httptest.NewRequest("GET", "/ugo_evid/otvoreni/excel?id_ugo_org=1&dobavljac=%20Firma%20&page_id=8&page_size=1", nil)
+			req := httptest.NewRequest("GET", "/ugo_evid/otvoreni/excel?id_ugo_org=1&dobavljac=%20Firma%20&odgovorno_lice=%2000123%20&page_id=8&page_size=1", nil)
 			if tc.auth {
 				token, _, _ := s.tokenMaker.CreateToken("test", "user", time.Minute)
 				req.Header.Set("Authorization", "Bearer "+token)
@@ -66,7 +69,7 @@ func TestContractsExcel(t *testing.T) {
 			if (!tc.auth || tc.orgErr != nil) && store.called {
 				t.Fatal("unauthorized database call")
 			}
-			if store.called && (store.orgID != 1 || store.supplier != "Firma") {
+			if store.called && (store.orgID != 1 || store.supplier != "Firma" || store.responsible != "00123") {
 				t.Fatal("wrong export scope")
 			}
 			if tc.status != 200 {
@@ -93,20 +96,20 @@ func TestContractsExcel(t *testing.T) {
 			if len(rows) == 0 || rows[0][0] != "Za kompanijsku upotrebu" {
 				t.Fatal("missing header")
 			}
-			for cell, want := range map[string]string{"A3": "Godina", "I3": "Ugovor važi", "K3": "Lica za operativno praćenje ugovora", "Q3": "Kontakt osoba - Service Level Manager PARTNER", "Q4": "Ime i prezime", "R4": "Telefon", "S4": "Email"} {
+			for cell, want := range map[string]string{"A3": "Godina", "I3": "Ugovor važi", "K3": "Lica za operativno praćenje ugovora", "W3": "Kontakt osoba - Service Level Manager PARTNER", "W4": "Ime i prezime", "X4": "Telefon", "Y4": "Email"} {
 				if got, err := f.GetCellValue("Otvoreni ugovori", cell); err != nil || got != want {
 					t.Fatalf("header %s = %q, %v", cell, got, err)
 				}
 			}
 			merges, err := f.GetMergeCells("Otvoreni ugovori")
-			if err != nil || len(merges) != 12 {
-				t.Fatalf("expected 12 merged heading ranges: %v, %v", merges, err)
+			if err != nil || len(merges) != 15 {
+				t.Fatalf("expected 15 merged heading ranges: %v, %v", merges, err)
 			}
 			panes, err := f.GetPanes("Otvoreni ugovori")
 			if err != nil || !panes.Freeze || panes.YSplit != 4 {
 				t.Fatalf("headings not frozen: %+v, %v", panes, err)
 			}
-			for cell, color := range map[string]string{"A1": "FCE4D6", "A3": "D9D9D9", "Q3": "FFFF00"} {
+			for cell, color := range map[string]string{"A1": "FCE4D6", "A3": "D9D9D9", "W3": "FFFF00"} {
 				id, err := f.GetCellStyle("Otvoreni ugovori", cell)
 				if err != nil {
 					t.Fatal(err)
@@ -117,7 +120,7 @@ func TestContractsExcel(t *testing.T) {
 				}
 			}
 			if tc.count > 0 {
-				for cell, want := range map[string]string{"A5": "2026", "B5": "DA", "C5": "327 23", "D5": "=1+1", "E5": "0127-23", "F5": "00123", "G5": "500-00-UGO", "H5": "Čačak & partner", "I5": "25.09.2026", "J5": "", "K5": "Prvo lice", "P5": "Šesto lice", "Q5": "Kontakt osoba", "R5": "+381001", "S5": "kontakt@example.com"} {
+				for cell, want := range map[string]string{"A5": "2026", "B5": "DA", "C5": "327 23", "D5": "=1+1", "E5": "0127-23", "F5": "00123", "G5": "500-00-UGO", "H5": "Čačak & partner", "I5": "25.09.2026", "J5": "", "K5": "Prvo lice", "L5": "001234", "U5": "Šesto lice", "W5": "Kontakt osoba", "X5": "+381001", "Y5": "kontakt@example.com"} {
 					v, e := f.GetCellValue("Otvoreni ugovori", cell)
 					if e != nil || v != want {
 						t.Fatalf("%s: %q %v", cell, v, e)
@@ -129,5 +132,32 @@ func TestContractsExcel(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestWorkbookIncludesEverySupportContact(t *testing.T) {
+	item := models.UgoEvidProsireni{Ime: "SLM", OdgZap1: "00123", NazivOdgZap1: "Ana"}
+	item.LicaDobavljaca = []models.UgoDobLiceKontakt{{RoleID: 1, Ime: "SLM"}}
+	for i := 0; i < 4; i++ {
+		item.LicaDobavljaca = append(item.LicaDobavljaca, models.UgoDobLiceKontakt{RoleID: 2, Ime: "Support", Telefon: "+381001", Email: "=example"})
+	}
+	data, err := contractsWorkbook([]models.UgoEvidProsireni{item, {Ime: "Only SLM"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	for cell, want := range map[string]string{"L5": "00123", "W5": "SLM", "Z5": "Support", "AI5": "Support", "AJ5": "+381001", "AK5": "=example", "AI3": "Tehnička podrška 4", "Z6": ""} {
+		got, err := f.GetCellValue("Otvoreni ugovori", cell)
+		if err != nil || got != want {
+			t.Fatalf("%s: %q, %v", cell, got, err)
+		}
+	}
+	formula, _ := f.GetCellFormula("Otvoreni ugovori", "AK5")
+	if formula != "" {
+		t.Fatal("contact interpreted as formula")
 	}
 }

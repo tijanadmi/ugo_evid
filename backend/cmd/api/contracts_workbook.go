@@ -17,7 +17,16 @@ func contractsWorkbook(items []models.UgoEvidProsireni) ([]byte, error) {
 	if err := f.SetSheetName("Sheet1", sheet); err != nil {
 		return nil, err
 	}
-	if err := formatContractsWorkbook(f, sheet, len(items)); err != nil {
+	supportCount := 3
+	for _, item := range items {
+		if n := len(workbookSupport(item)); n > supportCount {
+			supportCount = n
+		}
+	}
+	if supportCount > (16384-25)/3 {
+		return nil, fmt.Errorf("too many support contacts for Excel")
+	}
+	if err := formatContractsWorkbook(f, sheet, len(items), supportCount); err != nil {
 		return nil, err
 	}
 	for i, m := range items {
@@ -29,13 +38,16 @@ func contractsWorkbook(items []models.UgoEvidProsireni) ([]byte, error) {
 			m.Godina, active, m.JN, m.PredmetUgovora, m.BrPozPlana,
 			m.BrUgovor, m.UgovorDMS, m.Naziv,
 			workbookDate(m.PocetakUG), workbookDate(m.KrajUG),
-			workbookPerson(m.OdgZap1, m.NazivOdgZap1),
-			workbookPerson(m.OdgZap2, m.NazivOdgZap2),
-			workbookPerson(m.OdgZap3, m.NazivOdgZap3),
-			workbookPerson(m.OdgZap4, m.NazivOdgZap4),
-			workbookPerson(m.OdgZap5, m.NazivOdgZap5),
-			workbookPerson(m.OdgZap6, m.NazivOdgZap6),
+			m.NazivOdgZap1, m.OdgZap1,
+			m.NazivOdgZap2, m.OdgZap2,
+			m.NazivOdgZap3, m.OdgZap3,
+			m.NazivOdgZap4, m.OdgZap4,
+			m.NazivOdgZap5, m.OdgZap5,
+			m.NazivOdgZap6, m.OdgZap6,
 			m.Ime, m.Telefon, m.Email,
+		}
+		for _, p := range workbookSupport(m) {
+			values = append(values, p.Ime, p.Telefon, p.Email)
 		}
 		for col, value := range values {
 			cell, _ := excelize.CoordinatesToCellName(col+1, i+5)
@@ -59,14 +71,19 @@ func workbookDate(value *time.Time) string {
 	return value.Format("02.01.2006")
 }
 
-func workbookPerson(code, name string) string {
-	if name = strings.TrimSpace(name); name != "" {
-		return name
+// Role 1 is SLM; other assigned roles are the supplier support team.
+func workbookSupport(m models.UgoEvidProsireni) []models.UgoDobLiceKontakt {
+	out := []models.UgoDobLiceKontakt{}
+	for _, p := range m.LicaDobavljaca {
+		if p.RoleID > 1 {
+			out = append(out, p)
+		}
 	}
-	return strings.TrimSpace(code)
+	return out
 }
 
-func formatContractsWorkbook(f *excelize.File, sheet string, count int) error {
+func formatContractsWorkbook(f *excelize.File, sheet string, count, supportCount int) error {
+	lastCol, _ := excelize.ColumnNumberToName(25 + 3*supportCount)
 	border := []excelize.Border{
 		{Type: "left", Color: "000000", Style: 1},
 		{Type: "right", Color: "000000", Style: 1},
@@ -90,21 +107,21 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count int) error {
 		bold, italic      bool
 		align             string
 	}{
-		{"A1", "S1", "FCE4D6", true, true, "left"},
-		{"A3", "P4", "D9D9D9", true, false, "center"},
-		{"Q3", "S4", "FFFF00", true, false, "center"},
+		{"A1", lastCol + "1", "FCE4D6", true, true, "left"},
+		{"A3", "V4", "D9D9D9", true, false, "center"},
+		{"W3", "Y4", "FFFF00", true, false, "center"},
 	} {
 		if err := style(region.start, region.end, region.color, region.bold, region.italic, region.align); err != nil {
 			return err
 		}
 	}
 	if count > 0 {
-		if err := style("A5", fmt.Sprintf("S%d", count+4), "FFFF00", false, false, "left"); err != nil {
+		if err := style("A5", fmt.Sprintf("%s%d", lastCol, count+4), "FFFF00", false, false, "left"); err != nil {
 			return err
 		}
 	}
 	for _, heading := range []struct{ start, end, text string }{
-		{"A1", "S1", "Za kompanijsku upotrebu"},
+		{"A1", lastCol + "1", "Za kompanijsku upotrebu"},
 		{"A3", "A4", "Godina"},
 		{"B3", "B4", "Aktivan\nDA/NE"},
 		{"C3", "C4", "Broj nabavke"},
@@ -114,8 +131,8 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count int) error {
 		{"G3", "G4", "Ugovor DMS"},
 		{"H3", "H4", "Partner"},
 		{"I3", "J3", "Ugovor važi"},
-		{"K3", "P3", "Lica za operativno praćenje ugovora"},
-		{"Q3", "S3", "Kontakt osoba - Service Level Manager PARTNER"},
+		{"K3", "V3", "Lica za operativno praćenje ugovora"},
+		{"W3", "Y3", "Kontakt osoba - Service Level Manager PARTNER"},
 	} {
 		if err := f.MergeCell(sheet, heading.start, heading.end); err != nil {
 			return err
@@ -124,7 +141,7 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count int) error {
 			return err
 		}
 	}
-	for i, label := range []string{"Od", "Do", "Lice 1", "Lice 2", "Lice 3", "Lice 4", "Lice 5", "Lice 6", "Ime i prezime", "Telefon", "Email"} {
+	for i, label := range []string{"Od", "Do", "Zaposleni/a", "MBR", "Zaposleni/a", "MBR", "Zaposleni/a", "MBR", "Zaposleni/a", "MBR", "Zaposleni/a", "MBR", "Zaposleni/a", "MBR", "Ime i prezime", "Telefon", "Email"} {
 		cell, _ := excelize.CoordinatesToCellName(i+9, 4)
 		if err := f.SetCellStr(sheet, cell, label); err != nil {
 			return err
@@ -136,10 +153,38 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count int) error {
 	}{
 		{"A", "B", 11}, {"C", "C", 18}, {"D", "D", 65},
 		{"E", "E", 15}, {"F", "F", 19}, {"G", "G", 43}, {"H", "H", 50},
-		{"I", "J", 15}, {"K", "P", 26}, {"Q", "Q", 30}, {"R", "R", 23}, {"S", "S", 38},
+		{"I", "J", 15}, {"K", "V", 26}, {"W", "W", 30}, {"X", "X", 23}, {"Y", "Y", 38},
 	} {
 		if err := f.SetColWidth(sheet, column.start, column.end, column.width); err != nil {
 			return err
+		}
+	}
+	for i := 0; i < 6; i++ {
+		col, _ := excelize.ColumnNumberToName(12 + i*2)
+		if err := f.SetColWidth(sheet, col, col, 14); err != nil {
+			return err
+		}
+	}
+	for i := 0; i < supportCount; i++ {
+		first, _ := excelize.ColumnNumberToName(26 + 3*i)
+		last, _ := excelize.ColumnNumberToName(28 + 3*i)
+		if err := style(first+"3", last+"4", "D9D9D9", true, false, "center"); err != nil {
+			return err
+		}
+		if err := f.MergeCell(sheet, first+"3", last+"3"); err != nil {
+			return err
+		}
+		if err := f.SetCellStr(sheet, first+"3", fmt.Sprintf("Tehnička podrška %d", i+1)); err != nil {
+			return err
+		}
+		for j, label := range []string{"Ime i prezime", "Telefon", "Email"} {
+			col, _ := excelize.ColumnNumberToName(26 + 3*i + j)
+			if err := f.SetCellStr(sheet, col+"4", label); err != nil {
+				return err
+			}
+			if err := f.SetColWidth(sheet, col, col, []float64{30, 23, 38}[j]); err != nil {
+				return err
+			}
 		}
 	}
 	for row, height := range []float64{24, 15, 36, 26} {

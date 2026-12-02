@@ -53,6 +53,7 @@ type UgoEvidProsireni struct {
 }
 
 type UgoDobLiceKontakt struct {
+	RoleID     int    `json:"id_ugo_dob_lica_rola,omitempty"`
 	Status     string `json:"status"`
 	ID         int    `json:"id"`
 	Ime        string `json:"ime"`

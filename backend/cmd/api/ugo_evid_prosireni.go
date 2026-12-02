@@ -40,10 +40,11 @@ func (server *Server) GetUgoEvidProsireni(ctx *gin.Context) {
 }
 
 type listUgoEvidProsireniRequest struct {
-	Supplier string `form:"dobavljac" binding:"max=200"`
-	OrgID    int    `form:"id_ugo_org,default=0" binding:"min=0"`
-	PageID   int32  `form:"page_id,default=1" binding:"min=1"`
-	PageSize int32  `form:"page_size,default=20" binding:"min=1,max=100"`
+	Responsible string `form:"odgovorno_lice" binding:"max=200"`
+	Supplier    string `form:"dobavljac" binding:"max=200"`
+	OrgID       int    `form:"id_ugo_org,default=0" binding:"min=0"`
+	PageID      int32  `form:"page_id,default=1" binding:"min=1"`
+	PageSize    int32  `form:"page_size,default=20" binding:"min=1,max=100"`
 }
 
 type listUgoEvidProsireniResponse struct {
@@ -65,7 +66,7 @@ func (server *Server) listEvidProsireni(ctx *gin.Context, open bool) {
 		return
 	}
 	offset := (int(req.PageID) - 1) * int(req.PageSize)
-	items, total, err := server.store.GetUgoEvidProsireniPaged(ctx.Request.Context(), open, offset, int(req.PageSize), orgID, strings.TrimSpace(req.Supplier))
+	items, total, err := server.store.GetUgoEvidProsireniPaged(ctx.Request.Context(), open, offset, int(req.PageSize), orgID, strings.TrimSpace(req.Supplier), strings.TrimSpace(req.Responsible))
 	if err != nil {
 		log.Error().Err(err).Msg("cannot list UGO_EVID_PROSIRENI_V")
 		ctx.JSON(http.StatusInternalServerError, apiErrorResponse{Error: "pregled ugovora trenutno nije dostupan"})

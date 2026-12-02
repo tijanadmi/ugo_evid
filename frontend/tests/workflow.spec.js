@@ -79,15 +79,32 @@ async function login(page) {
   await expect(page.getByRole('heading', { name: 'Aplikacije', exact: true })).toBeVisible();
 }
 
+test('responsible person filter applies on both contract lists and resets pagination', async ({ page }) => {
+  const { calls } = await mockAPI(page);
+  await login(page);
+  for (const status of ['otvoreni', 'zatvoreni']) {
+    await page.goto(`/ugovori/${status}?page_id=2&dobavljac=Primer`);
+    await page.getByLabel('Lice za operativno praćenje', { exact: true }).fill('00123');
+    await page.getByRole('button', { name: 'Pretraži', exact: true }).click();
+    await expect.poll(() => calls.some(url => url.pathname.endsWith(`/${status}`) &&
+      url.searchParams.get('odgovorno_lice') === '00123' && url.searchParams.get('page_id') === '1' &&
+      url.searchParams.get('dobavljac') === 'Primer')).toBeTruthy();
+    await page.getByRole('button', { name: 'Poništi filter', exact: true }).click();
+    await expect(page.getByLabel('Lice za operativno praćenje', { exact: true })).toHaveValue('');
+    await expect(page).not.toHaveURL(/odgovorno_lice=00123/);
+  }
+});
+
 test('Excel export uses active supplier filter, downloads and reports failure', async ({ page }) => {
   const options={};const {calls}=await mockAPI(page,options);await login(page);
-  await page.goto('/ugovori/otvoreni?dobavljac=Primer&page_id=2');
+  await page.goto('/ugovori/otvoreni?dobavljac=Primer&odgovorno_lice=00123&page_id=2');
   const button=page.getByRole('button',{name:'Izvezi u Excel',exact:true});
   await expect(button).toBeEnabled();
   const downloaded=page.waitForEvent('download');await button.click();
   expect((await downloaded).suggestedFilename()).toBe('otvoreni-ugovori.xlsx');
   const request=calls.find(url=>url.pathname.endsWith('/excel'));
   expect(request.searchParams.get('dobavljac')).toBe('Primer');
+  expect(request.searchParams.get('odgovorno_lice')).toBe('00123');
   expect(request.searchParams.has('page_id')).toBe(false);
   options.exportFails=true;await button.click();
   await expect(page.getByRole('alert')).toContainText('Izvoz nije dostupan');

@@ -151,6 +151,18 @@ func (r *OracleStore) ChangeContractPerson(ctx context.Context, contract, user i
 }
 
 func (r *OracleStore) loadContractContacts(ctx context.Context, items []models.UgoEvidProsireni) error {
+	if len(items) > 900 {
+		for start := 0; start < len(items); start += 900 {
+			end := start + 900
+			if end > len(items) {
+				end = len(items)
+			}
+			if err := r.loadContractContacts(ctx, items[start:end]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	ids := []string{}
 	args := []any{}
 	for i := range items {
@@ -165,7 +177,7 @@ func (r *OracleStore) loadContractContacts(ctx context.Context, items []models.U
 	if len(args) == 0 {
 		return nil
 	}
-	rows, err := r.DB.QueryContext(ctx, `SELECT a.id_ugo_evid,l.ime,l.radno_mesto,l.telefon,l.email,r.naziv,l.id,l.status
+	rows, err := r.DB.QueryContext(ctx, `SELECT a.id_ugo_evid,l.ime,l.radno_mesto,l.telefon,l.email,r.naziv,l.id,l.status,r.id
  FROM TED.UGO_EVID_LICA a JOIN TED.UGO_DOB_LICA l ON l.id=a.id_ugo_dob_lica
  JOIN TED.UGO_DOB_LICA_ROLE r ON r.id=a.id_ugo_dob_lica_rola
  WHERE a.status='A' AND a.id_ugo_evid IN (`+strings.Join(ids, ",")+`) ORDER BY r.id,l.id`, args...)
@@ -177,7 +189,7 @@ func (r *OracleStore) loadContractContacts(ctx context.Context, items []models.U
 	for rows.Next() {
 		var id int
 		var p models.UgoDobLiceKontakt
-		if err = scanNullable(rows, &id, &p.Ime, &p.RadnoMesto, &p.Telefon, &p.Email, &p.RolaLica, &p.ID, &p.Status); err != nil {
+		if err = scanNullable(rows, &id, &p.Ime, &p.RadnoMesto, &p.Telefon, &p.Email, &p.RolaLica, &p.ID, &p.Status, &p.RoleID); err != nil {
 			return err
 		}
 		byContract[id] = append(byContract[id], p)

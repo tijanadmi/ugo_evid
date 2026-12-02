@@ -1845,6 +1845,25 @@ table small {
   box-sizing: border-box;
 }
 
+.contract-search-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.contract-search-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.contract-search-filters input {
+  width: 100%;
+  min-width: 0;
+}
 .contract-supplier-filter {
   margin: 0;
   flex: 1;

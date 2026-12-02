@@ -18,6 +18,7 @@ type prosireniStore struct {
 	called        bool
 	open          bool
 	supplier      string
+	responsible   string
 	orgID         int
 	offset, limit int
 	err           error
@@ -72,11 +73,14 @@ func TestContractReadAccessBoundaries(t *testing.T) {
 	}
 }
 
-func (s *prosireniStore) GetUgoEvidProsireniPaged(_ context.Context, open bool, offset, limit, orgID int, supplier string) ([]models.UgoEvidProsireni, int, error) {
+func (s *prosireniStore) GetUgoEvidProsireniPaged(_ context.Context, open bool, offset, limit, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, int, error) {
 	s.called = true
 	s.open = open
 	s.orgID = orgID
 	s.supplier = supplier
+	if len(responsible) > 0 {
+		s.responsible = responsible[0]
+	}
 	s.offset = offset
 	s.limit = limit
 	return nil, 0, s.err

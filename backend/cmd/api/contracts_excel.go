@@ -10,7 +10,8 @@ import (
 
 func (s *Server) ExportOpenContracts(c *gin.Context) {
 	var req struct {
-		Supplier string `form:"dobavljac" binding:"max=200"`
+		Responsible string `form:"odgovorno_lice" binding:"max=200"`
+		Supplier    string `form:"dobavljac" binding:"max=200"`
 	}
 	if err := c.ShouldBindQuery(&req); err != nil {
 		c.JSON(400, gin.H{"error": "Neispravan filter dobavljača."})
@@ -22,7 +23,7 @@ func (s *Server) ExportOpenContracts(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
 	defer cancel()
-	items, err := s.store.ExportOpenContracts(ctx, org, strings.TrimSpace(req.Supplier))
+	items, err := s.store.ExportOpenContracts(ctx, org, strings.TrimSpace(req.Supplier), strings.TrimSpace(req.Responsible))
 	if err != nil {
 		log.Error().Err(err).Msg("cannot export contracts")
 		c.JSON(500, gin.H{"error": "Izvoz ugovora trenutno nije dostupan."})

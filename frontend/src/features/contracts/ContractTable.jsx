@@ -1,3 +1,4 @@
+import ContractFilters from "./ContractFilters";
 import toast from "react-hot-toast";
 import { announceBusinessChange } from "../../services/DataSync";
 import { useEffect, useState } from "react";
@@ -38,6 +39,9 @@ export default function ContractTable({ status }) {
   const pageSize = Math.min(positive(params.get("page_size"), 20), 100);
   const orgID = positive(params.get("id_ugo_org"), 0);
   const supplier = (params.get("dobavljac") || "").trim().slice(0, 200);
+  const responsible = (params.get("odgovorno_lice") || "").trim().slice(0, 200);
+  const [responsibleDraft, setResponsibleDraft] = useState(responsible);
+  useEffect(() => setResponsibleDraft(responsible), [responsible]);
   const [supplierDraft, setSupplierDraft] = useState(supplier);
   useEffect(() => setSupplierDraft(supplier), [supplier]);
   const isOpen = status === "otvoreni";
@@ -49,6 +53,7 @@ export default function ContractTable({ status }) {
     pageSize,
     orgID,
     supplier,
+    responsible,
   });
   const permissions = usePermissions();
   const data = contractsQuery.data || { items: [], total: 0 };
@@ -64,6 +69,7 @@ export default function ContractTable({ status }) {
       page_id: "1",
       page_size: String(pageSize),
       id_ugo_org: String(orgID),
+      ...(responsible ? { odgovorno_lice: responsible } : {}),
       ...(supplier ? { dobavljac: supplier } : {}),
       ...values,
     });
@@ -91,6 +97,7 @@ export default function ContractTable({ status }) {
             <ExportContractsButton
               orgID={orgID}
               supplier={supplier}
+              responsible={responsible}
               disabled={loading || !!error}
             />
           )}
@@ -134,40 +141,26 @@ export default function ContractTable({ status }) {
             />
           )}
           {permissions.error && <p role="alert">{permissions.error.message}</p>}
-          <form
-            className="partner-filter contract-supplier-filter"
-            onSubmit={(event) => {
-              event.preventDefault();
-              change({ dobavljac: supplierDraft.trim() });
+          <ContractFilters
+            supplier={supplierDraft}
+            responsible={responsibleDraft}
+            onSupplierChange={setSupplierDraft}
+            onResponsibleChange={setResponsibleDraft}
+            onSubmit={() =>
+              change({
+                dobavljac: supplierDraft.trim(),
+                odgovorno_lice: responsibleDraft.trim(),
+              })
+            }
+            canClear={
+              !!(supplier || supplierDraft || responsible || responsibleDraft)
+            }
+            onClear={() => {
+              setSupplierDraft("");
+              setResponsibleDraft("");
+              change({ dobavljac: "", odgovorno_lice: "" });
             }}
-          >
-            <label htmlFor="contract-supplier">Dobavljač</label>
-            <div className="partner-filter-controls">
-              <input
-                id="contract-supplier"
-                type="search"
-                maxLength={200}
-                placeholder="Unesite deo naziva dobavljača"
-                value={supplierDraft}
-                onChange={(event) => setSupplierDraft(event.target.value)}
-              />
-              <button className="button" type="submit">
-                Pretraži
-              </button>
-              {(supplier || supplierDraft) && (
-                <button
-                  className="button"
-                  type="button"
-                  onClick={() => {
-                    setSupplierDraft("");
-                    change({ dobavljac: "" });
-                  }}
-                >
-                  Poništi filter
-                </button>
-              )}
-            </div>
-          </form>
+          />
           <div className="results-total" aria-live="polite">
             {loading ? (
               "Učitavanje…"

@@ -9,6 +9,41 @@ import (
 	"time"
 )
 
+func TestResponsibleFilterAppliesToCountListAndExport(t *testing.T) {
+	for _, mode := range []string{"open", "closed", "export"} {
+		t.Run(mode, func(t *testing.T) {
+			calls := 0
+			store := testSchemaStore(t, &schemaConn{query: func(q string, args []driver.NamedValue) (driver.Rows, error) {
+				calls++
+				checkBinds(t, q, args)
+				for _, fragment := range []string{"v.id_ugo_org = :org_id", "EXISTS (SELECT 1 FROM TED.SAP_ODGLICA", "o.id_sap_ugovori=v.id_sap_ugovor", "UPPER(o.naziv_odg_zap)", "UPPER(o.odg_zap)"} {
+					if !strings.Contains(q, fragment) {
+						t.Fatalf("missing scope/filter %s: %s", fragment, q)
+					}
+				}
+				for _, arg := range args {
+					if (arg.Name == "responsible_name" || arg.Name == "responsible_code") && arg.Value != "%Ana!_!%!!%" {
+						t.Fatalf("unescaped filter: %v", arg)
+					}
+				}
+				if strings.HasPrefix(q, "SELECT COUNT(*)") {
+					return &schemaRows{width: 1, values: [][]driver.Value{{int64(0)}}}, nil
+				}
+				return &schemaRows{width: 45}, nil
+			}})
+			var err error
+			if mode == "export" {
+				_, err = store.ExportOpenContracts(context.Background(), 2, "Firma", " Ana_%! ")
+			} else {
+				_, _, err = store.GetUgoEvidProsireniPaged(context.Background(), mode == "open", 0, 20, 2, "Firma", " Ana_%! ")
+			}
+			if err != nil || calls != 2 {
+				t.Fatalf("calls=%d err=%v", calls, err)
+			}
+		})
+	}
+}
+
 func TestContractListsRequireOrganization(t *testing.T) {
 	// Missing scope must fail before using a database connection.
 	store := &OracleStore{}
@@ -40,7 +75,7 @@ func TestProsireniViewMappingAndPredicates(t *testing.T) {
 					if len(args) != 1 || args[0].Value != 100 {
 						t.Fatalf("supplier binds: %v", args)
 					}
-					return &schemaRows{width: 8, values: [][]driver.Value{{int64(100), "SLM", nil, "011", "slm@example.test", "Service Level Manager", int64(81), "A"}}}, nil
+					return &schemaRows{width: 9, values: [][]driver.Value{{int64(100), "SLM", nil, "011", "slm@example.test", "Service Level Manager", int64(81), "A", int64(1)}}}, nil
 				}
 				predicate := "v.otvoren_ug = 'X'"
 				if !open {

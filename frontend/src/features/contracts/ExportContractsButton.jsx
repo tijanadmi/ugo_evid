@@ -5,6 +5,7 @@ import Icon from "../../ui/Icon";
 
 export default function ExportContractsButton({
   supplier,
+  responsible = "",
   orgID = 0,
   disabled,
 }) {
@@ -19,6 +20,7 @@ export default function ExportContractsButton({
     try {
       const params = new URLSearchParams({
         dobavljac: supplier,
+        odgovorno_lice: responsible,
         id_ugo_org: orgID,
       });
       const blob = await api(`/ugo_evid/otvoreni/excel?${params}`, {

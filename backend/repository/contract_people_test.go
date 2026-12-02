@@ -89,12 +89,35 @@ func TestContractContactsAreMappedByContract(t *testing.T) {
 		if !strings.Contains(q, "a.id_ugo_evid IN") || !strings.Contains(q, "a.status='A'") {
 			t.Fatal("missing assignment scope")
 		}
-		return &schemaRows{width: 8, values: [][]driver.Value{{int64(1), "Ana", nil, "011", "a@example.test", "SLM", int64(10), "A"}, {int64(2), "Bojan", nil, "012", "b@example.test", "SLM", int64(11), "A"}}}, nil
+		return &schemaRows{width: 9, values: [][]driver.Value{{int64(1), "Ana", nil, "011", "a@example.test", "SLM", int64(10), "A", int64(1)}, {int64(2), "Bojan", nil, "012", "b@example.test", "SLM", int64(11), "A", int64(1)}}}, nil
 	}})
 	if err := store.loadContractContacts(context.Background(), items); err != nil {
 		t.Fatal(err)
 	}
 	if len(items[0].LicaDobavljaca) != 1 || items[0].LicaDobavljaca[0].Ime != "Ana" || len(items[1].LicaDobavljaca) != 1 || items[1].LicaDobavljaca[0].Ime != "Bojan" {
 		t.Fatal("supplier teams leaked across contracts")
+	}
+}
+
+func TestContractContactsBatchLargeExports(t *testing.T) {
+	supplier := 20
+	items := make([]models.UgoEvidProsireni, 1801)
+	for i := range items {
+		items[i] = models.UgoEvidProsireni{IDUgoEvid: i + 1, IDSapDobavljac: &supplier}
+	}
+	calls := 0
+	store := testSchemaStore(t, &schemaConn{query: func(q string, args []driver.NamedValue) (driver.Rows, error) {
+		calls++
+		checkBinds(t, q, args)
+		if len(args) > 900 {
+			t.Fatal("Oracle IN limit exceeded")
+		}
+		return &schemaRows{width: 9}, nil
+	}})
+	if err := store.loadContractContacts(context.Background(), items); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 3 {
+		t.Fatalf("expected three batches, got %d", calls)
 	}
 }

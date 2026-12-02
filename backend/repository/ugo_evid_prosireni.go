@@ -76,20 +76,20 @@ func (r *OracleStore) loadProsireniContacts(ctx context.Context, items []models.
 }
 
 // GetUgoEvidProsireniPaged reads the existing view; it never modifies SAP or UGO data.
-func (r *OracleStore) GetUgoEvidProsireniPaged(ctx context.Context, open bool, offset, limit, orgID int, supplier string) ([]models.UgoEvidProsireni, int, error) {
+func (r *OracleStore) GetUgoEvidProsireniPaged(ctx context.Context, open bool, offset, limit, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, int, error) {
 	if offset < 0 || limit < 1 || limit > 100 {
 		return nil, 0, fmt.Errorf("invalid pagination")
 	}
-	return r.listContracts(ctx, open, offset, limit, orgID, supplier, true)
+	return r.listContracts(ctx, open, offset, limit, orgID, supplier, true, responsible...)
 }
 
 // Read export rows in one ordered query; never combine independently paged snapshots.
-func (r *OracleStore) ExportOpenContracts(ctx context.Context, orgID int, supplier string) ([]models.UgoEvidProsireni, error) {
-	items, _, err := r.listContracts(ctx, true, 0, 10001, orgID, supplier, false)
+func (r *OracleStore) ExportOpenContracts(ctx context.Context, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, error) {
+	items, _, err := r.listContracts(ctx, true, 0, 10001, orgID, supplier, true, responsible...)
 	return items, err
 }
 
-func (r *OracleStore) listContracts(ctx context.Context, open bool, offset, limit, orgID int, supplier string, contacts bool) ([]models.UgoEvidProsireni, int, error) {
+func (r *OracleStore) listContracts(ctx context.Context, open bool, offset, limit, orgID int, supplier string, contacts bool, responsible ...string) ([]models.UgoEvidProsireni, int, error) {
 	if orgID < 1 {
 		return nil, 0, fmt.Errorf("invalid organization ID")
 	}
@@ -105,6 +105,11 @@ func (r *OracleStore) listContracts(ctx context.Context, open bool, offset, limi
 		from += " AND UPPER(v.naziv) LIKE UPPER(:supplier_name) ESCAPE '!'"
 		pattern := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(supplier)
 		args = append(args, sql.Named("supplier_name", "%"+pattern+"%"))
+	}
+	if len(responsible) > 0 && strings.TrimSpace(responsible[0]) != "" {
+		from += ` AND EXISTS (SELECT 1 FROM TED.SAP_ODGLICA o WHERE o.id_sap_ugovori=v.id_sap_ugovor AND (UPPER(o.naziv_odg_zap) LIKE UPPER(:responsible_name) ESCAPE '!' OR UPPER(o.odg_zap) LIKE UPPER(:responsible_code) ESCAPE '!'))`
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.TrimSpace(responsible[0])) + "%"
+		args = append(args, sql.Named("responsible_name", pattern), sql.Named("responsible_code", pattern))
 	}
 	// Separate count also returns the correct total for an empty/out-of-range page.
 	var total int

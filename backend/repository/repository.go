@@ -7,7 +7,7 @@ import (
 )
 
 type Store interface {
-	ExportOpenContracts(ctx context.Context, orgID int, supplier string) ([]models.UgoEvidProsireni, error)
+	ExportOpenContracts(ctx context.Context, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, error)
 	GetCalendar(context.Context, int) (*models.CalendarYear, error)
 	ChangeCalendar(context.Context, int, models.CalendarChange) error
 	GetTracking(context.Context, int) (*models.TrackingData, error)
@@ -36,7 +36,7 @@ type Store interface {
 	GetPartnersPaged(ctx context.Context, orgID, offset, limit int, naziv string) ([]models.Partner, int, error)
 	CanManagePartner(ctx context.Context, orgID, supplierID int) (bool, error)
 	ContactLock(ctx context.Context, id, userID int, action, token string) (*models.EditLock, error)
-	GetUgoEvidProsireniPaged(ctx context.Context, open bool, offset, limit, orgID int, supplier string) ([]models.UgoEvidProsireni, int, error)
+	GetUgoEvidProsireniPaged(ctx context.Context, open bool, offset, limit, orgID int, supplier string, responsible ...string) ([]models.UgoEvidProsireni, int, error)
 	GetUgoEvidProsireniByID(ctx context.Context, id int) (models.UgoEvidProsireni, error)
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
 	InsertUser(ctx context.Context, user *models.User) (*models.User, error)
