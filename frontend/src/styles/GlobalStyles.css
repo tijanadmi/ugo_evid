@@ -1644,6 +1644,9 @@ table small {
 .partner-add {
   padding: 0 24px 16px;
 }
+.contract-people-heading {
+  margin-bottom: 16px;
+}
 .contract-people-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1859,10 +1862,22 @@ table small {
   gap: 6px;
   flex: 1 1 240px;
   min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #536276;
 }
 .contract-search-filters input {
   width: 100%;
   min-width: 0;
+  height: 39px;
+  padding: 0 12px;
+  border: 1px solid #dce3ec;
+  border-radius: 6px;
+  background: white;
+  color: #536276;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
 }
 .contract-supplier-filter {
   margin: 0;

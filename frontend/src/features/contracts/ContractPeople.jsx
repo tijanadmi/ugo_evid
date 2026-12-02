@@ -81,7 +81,7 @@ export default function ContractPeople({ item }) {
   }
   return (
     <>
-      <h3>Lica angažovana na ugovoru</h3>
+      <h3 className="contract-people-heading">Lica angažovana na ugovoru</h3>
       {query.isPending && <p>Učitavanje lica…</p>}
       {query.error && (
         <p role="alert">

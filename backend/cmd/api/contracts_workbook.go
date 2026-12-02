@@ -116,7 +116,7 @@ func formatContractsWorkbook(f *excelize.File, sheet string, count, supportCount
 		}
 	}
 	if count > 0 {
-		if err := style("A5", fmt.Sprintf("%s%d", lastCol, count+4), "FFFF00", false, false, "left"); err != nil {
+		if err := style("A5", fmt.Sprintf("%s%d", lastCol, count+4), "FFFFFF", false, false, "left"); err != nil {
 			return err
 		}
 	}
